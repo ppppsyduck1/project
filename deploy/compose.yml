@@ -1,0 +1,44 @@
+name: pulse-bp-capstone
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: pulse_bp
+      MYSQL_USER: pulse
+      MYSQL_PASSWORD: ${BP_MYSQL_PASSWORD:?set BP_MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${BP_MYSQL_ROOT_PASSWORD:?set BP_MYSQL_ROOT_PASSWORD}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql.sql:/docker-entrypoint-initdb.d/01-pulse-bp.sql:ro
+    ports:
+      - "127.0.0.1:13306:3306"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --silent"]
+      interval: 4s
+      timeout: 3s
+      retries: 30
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        BASE_IMAGE: ${BP_BASE_IMAGE:-python:3.12-slim}
+    environment:
+      BP_MYSQL_HOST: mysql
+      BP_MYSQL_PASSWORD: ${BP_MYSQL_PASSWORD:?set BP_MYSQL_PASSWORD}
+      BP_THREADS: "2"
+    volumes:
+      - ../output:/data:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+  nginx:
+    image: nginx:1.28-alpine
+    ports:
+      - "127.0.0.1:8788:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
+volumes:
+  mysql_data:

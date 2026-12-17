@@ -1,0 +1,9 @@
+.deps
+.venv
+__pycache__
+output
+.git
+.env
+**/.env
+*.docx
+*.pptx
